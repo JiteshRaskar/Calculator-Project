@@ -52,64 +52,54 @@ public class CalculatorProject extends JFrame implements ActionListener {
         display.setForeground(TEXT_COLOR_WHITE);
         display.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
         display.setPreferredSize(new Dimension(300, 120));
-        display.setMargin(new Insets(10, 10, 10, 10));
 
         add(display, BorderLayout.NORTH);
     }
 
     private void createButtons() {
-        JPanel buttonPanel = new JPanel(new GridBagLayout());
+        JPanel buttonPanel = new JPanel(new GridLayout(5, 4, 8, 8));
         buttonPanel.setBackground(BACKGROUND_COLOR);
         buttonPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 
+        // Button layout like iPhone calculator
         String[][] buttons = {
-                {"AC", "±", "%", "÷"},
-                {"7", "8", "9", "×"},
-                {"4", "5", "6", "−"},
-                {"1", "2", "3", "+"},
-                {"0", ".", "="}
+            {"AC", "±", "%", "÷"},
+            {"7", "8", "9", "×"},
+            {"4", "5", "6", "−"},
+            {"1", "2", "3", "+"},
+            {"0", "", ".", "="}
         };
 
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.fill = GridBagConstraints.BOTH;
-        gbc.insets = new Insets(5, 5, 5, 5);
+        for (int i = 0; i < buttons.length; i++) {
+            for (int j = 0; j < buttons[i].length; j++) {
+                String buttonText = buttons[i][j];
 
-        for (int row = 0; row < buttons.length; row++) {
-            int colIndex = 0;
-            for (String buttonText : buttons[row]) {
-                JButton button = createStyledButton(buttonText);
-
-                if (buttonText.equals("0")) {
-                    gbc.gridx = colIndex;
-                    gbc.gridy = row;
-                    gbc.gridwidth = 2;
-                    gbc.weightx = 2;
-                    gbc.weighty = 1;
-                    buttonPanel.add(button, gbc);
-                    colIndex += 2;
-                } else {
-                    gbc.gridx = colIndex;
-                    gbc.gridy = row;
-                    gbc.gridwidth = 1;
-                    gbc.weightx = 1;
-                    gbc.weighty = 1;
-                    buttonPanel.add(button, gbc);
-                    colIndex++;
+                if (buttonText.equals("")) {
+                    buttonPanel.add(new JLabel());
+                    continue;
                 }
+
+                RoundButton button = createStyledButton(buttonText);
+
+                // Special case: make "0" button wider
+                if (buttonText.equals("0")) {
+                    button.setWide(true); // pill shape
+                }
+
+                buttonPanel.add(button);
             }
         }
 
         add(buttonPanel, BorderLayout.CENTER);
     }
 
-    private JButton createStyledButton(String text) {
-        JButton button = new JButton(text);
+    private RoundButton createStyledButton(String text) {
+        RoundButton button = new RoundButton(text);
         button.setFont(new Font("Arial", Font.BOLD, 20));
         button.setFocusPainted(false);
-        button.setBorderPainted(false);
-        button.setPreferredSize(new Dimension(60, 60));
         button.addActionListener(this);
 
+        // Style based on button type
         if (isOperator(text) || text.equals("=")) {
             button.setBackground(OPERATOR_BUTTON_COLOR);
             button.setForeground(TEXT_COLOR_WHITE);
@@ -121,11 +111,11 @@ public class CalculatorProject extends JFrame implements ActionListener {
             button.setForeground(TEXT_COLOR_WHITE);
         }
 
+        // Hover effect
         button.addMouseListener(new java.awt.event.MouseAdapter() {
             public void mouseEntered(java.awt.event.MouseEvent evt) {
                 button.setBackground(button.getBackground().brighter());
             }
-
             public void mouseExited(java.awt.event.MouseEvent evt) {
                 if (isOperator(text) || text.equals("=")) {
                     button.setBackground(OPERATOR_BUTTON_COLOR);
@@ -169,7 +159,6 @@ public class CalculatorProject extends JFrame implements ActionListener {
                 handlePercent();
             }
         } catch (Exception ex) {
-            ex.printStackTrace();
             display.setText("Error");
         }
     }
@@ -208,30 +197,34 @@ public class CalculatorProject extends JFrame implements ActionListener {
         num2 = Double.parseDouble(display.getText());
 
         switch (operator) {
-            case "+" -> result = num1 + num2;
-            case "−" -> result = num1 - num2;
-            case "×" -> result = num1 * num2;
-            case "÷" -> {
+            case "+":
+                result = num1 + num2;
+                break;
+            case "−":
+                result = num1 - num2;
+                break;
+            case "×":
+                result = num1 * num2;
+                break;
+            case "÷":
                 if (num2 != 0) {
                     result = num1 / num2;
                 } else {
                     display.setText("Error");
                     return;
                 }
-            }
+                break;
         }
 
         String resultText;
-
-        if (result == Math.floor(result) && Math.abs(result) < 1e10) {
+        if (result == Math.floor(result) && result < 1e10) {
             resultText = String.valueOf((long) result);
         } else {
             result = Math.round(result * 1e8) / 1e8;
             resultText = String.valueOf(result);
 
             if (Math.abs(result) >= 1e10 || (Math.abs(result) < 1e-4 && result != 0)) {
-                resultText = String.format("%.8e", result);
-                resultText = resultText.replaceAll("0+$", "").replaceAll("\\.$", "");
+                resultText = String.format("%.2e", result);
             }
         }
 
@@ -269,10 +262,59 @@ public class CalculatorProject extends JFrame implements ActionListener {
     public static void main(String[] args) {
         try {
             UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-        } catch (ClassNotFoundException | InstantiationException | IllegalAccessException | UnsupportedLookAndFeelException e) {
+        } catch (Exception e) {
             e.printStackTrace();
         }
 
-        SwingUtilities.invokeLater(CalculatorProject::new);
+        SwingUtilities.invokeLater(() -> new CalculatorProject());
+    }
+}
+
+// ---------------------- RoundButton class ----------------------
+class RoundButton extends JButton {
+    private boolean isWide;
+
+    public RoundButton(String label) {
+        super(label);
+        setFocusPainted(false);
+        setContentAreaFilled(false);
+        setBorderPainted(false);
+        setOpaque(false);
+        isWide = false;
+    }
+
+    public void setWide(boolean wide) {
+        isWide = wide;
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+        int width = getWidth();
+        int height = getHeight();
+
+        g2.setColor(getBackground());
+        if (isWide) {
+            g2.fillRoundRect(0, 0, width, height, height, height); // pill shape
+        } else {
+            g2.fillOval(0, 0, width, height); // normal round
+        }
+
+        FontMetrics fm = g2.getFontMetrics();
+        Rectangle stringBounds = fm.getStringBounds(getText(), g2).getBounds();
+        int textX = (width - stringBounds.width) / 2;
+        int textY = (height - stringBounds.height) / 2 + fm.getAscent();
+
+        g2.setColor(getForeground());
+        g2.drawString(getText(), textX, textY);
+
+        g2.dispose();
+    }
+
+    @Override
+    public Dimension getPreferredSize() {
+        return isWide ? new Dimension(140, 60) : new Dimension(60, 60);
     }
 }
